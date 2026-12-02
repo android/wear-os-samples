@@ -83,7 +83,14 @@ fun MaterialScope.isLargeScreen() = deviceConfiguration.screenWidthDp >= 225
 // Image extensions
 
 fun Bitmap.toImageResource(): ImageResource {
-    val safeBitmap = this.copy(Bitmap.Config.RGB_565, false)
+    val safeBitmap =
+        if (this.config == Bitmap.Config.RGB_565) {
+            this
+        } else {
+            checkNotNull(this.copy(Bitmap.Config.RGB_565, false)) {
+                "Failed to copy bitmap to RGB_565"
+            }
+        }
 
     val byteBuffer = ByteBuffer.allocate(safeBitmap.byteCount)
     safeBitmap.copyPixelsToBuffer(byteBuffer)
@@ -95,8 +102,8 @@ fun Bitmap.toImageResource(): ImageResource {
             ResourceBuilders.InlineImageResource
                 .Builder()
                 .setData(bytes)
-                .setWidthPx(this.width)
-                .setHeightPx(this.height)
+                .setWidthPx(safeBitmap.width)
+                .setHeightPx(safeBitmap.height)
                 .setFormat(ResourceBuilders.IMAGE_FORMAT_RGB_565)
                 .build()
         ).build()
