@@ -112,7 +112,7 @@ fun MaterialScope.contactButton(contact: Contact): LayoutElement {
                     containerColor = colorScheme.tertiaryDim
                 )
             )[
-                contact.initials.hashCode() % 3
+                contact.initials.hashCode().mod(3)
             ]
         return textButton(
             onClick = clickable(),
