@@ -27,8 +27,12 @@ import androidx.wear.tiles.tile
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.example.wear.tiles.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -39,7 +43,11 @@ import kotlinx.coroutines.coroutineScope
  *
  * The main function, [tileResponse], is triggered when the system calls for a tile.
  */
-class MessagingTileService : Material3TileService() {
+class MessagingTileService private constructor(
+    private val serviceScope: CoroutineScope
+) : Material3TileService(serviceScope = serviceScope) {
+    constructor() : this(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+
     private lateinit var imageLoader: ImageLoader
     private lateinit var contacts: List<Contact>
 
@@ -61,6 +69,11 @@ class MessagingTileService : Material3TileService() {
         }
 
         imageLoader = SingletonImageLoader.get(this)
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
     }
 
     /** This method returns a Tile object, which describes the layout and resources of the Tile. */
