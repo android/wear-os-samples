@@ -198,13 +198,15 @@ class Timer1TileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Timer.timer1Layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Timer.timer1Layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
@@ -213,14 +215,16 @@ class Timer2TileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Timer.timer2Layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        clickable()
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Timer.timer2Layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            clickable()
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

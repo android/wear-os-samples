@@ -186,21 +186,23 @@ class Calendar1TileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Calendar.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Calendar.Event(
-                            date = "25 July",
-                            time = "6:30-7:30 PM",
-                            name = "Advanced Tennis Coaching with Christina Lloyd",
-                            location = "216 Market Street",
-                            imageId = null,
-                            clickable = clickable()
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Calendar.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Calendar.Event(
+                                date = "25 July",
+                                time = "6:30-7:30 PM",
+                                name = "Advanced Tennis Coaching with Christina Lloyd",
+                                location = "216 Market Street",
+                                imageId = null,
+                                clickable = clickable()
+                            )
                         )
-                    )
-                )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
@@ -209,21 +211,23 @@ class Calendar2TileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Calendar.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Calendar.Event(
-                            date = "25 July",
-                            time = "6:30-7:30 PM",
-                            name = "Advanced Tennis Coaching with Christina Lloyd",
-                            location = "216 Market Street",
-                            imageId = R.drawable.photo_38,
-                            clickable = clickable()
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Calendar.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Calendar.Event(
+                                date = "25 July",
+                                time = "6:30-7:30 PM",
+                                name = "Advanced Tennis Coaching with Christina Lloyd",
+                                location = "216 Market Street",
+                                imageId = R.drawable.photo_38,
+                                clickable = clickable()
+                            )
                         )
-                    )
-                )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
