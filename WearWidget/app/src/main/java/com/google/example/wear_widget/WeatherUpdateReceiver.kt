@@ -19,18 +19,22 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // This BroadcastReceiver is used to simulate external updates for the sample.
 class WeatherUpdateReceiver : BroadcastReceiver() {
 
     companion object {
+        private const val TAG = "WeatherReceiver"
         const val ACTION_UPDATE_WEATHER = "com.google.example.wear_widget.UPDATE_WEATHER"
         const val EXTRA_TEMP = "temp"
         const val EXTRA_CONDITION = "condition"
+        private val BROADCAST_TIMEOUT = 7.seconds
 
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     }
@@ -39,22 +43,35 @@ class WeatherUpdateReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_UPDATE_WEATHER) {
             val temp = intent.getIntExtra(EXTRA_TEMP, 72)
             val condition = intent.getStringExtra(EXTRA_CONDITION) ?: "☀️"
+            val state = WeatherState(temp, WeatherCondition.fromEmoji(condition))
 
-            val goAsync = goAsync()
-            // In production apps, use an application-scoped coroutine scope injected via DI.
-            // Using a shared scope in the companion object here as a compromise for this sample
-            // to avoid per-broadcast allocations without adding DI complexity.
+            val appContext = context.applicationContext
+            val pendingResult = goAsync()
+            // To keep this sample free of extra dependencies, bound goAsync() well under
+            // Android's 10-second foreground BroadcastReceiver ANR limit (triggerUpdateAll's
+            // internal push IPC timeout is 10 seconds). Production apps performing background
+            // widget updates should schedule a WorkManager CoroutineWorker instead of holding
+            // goAsync().
             scope.launch {
                 try {
-                    context.setWeatherState(
-                        WeatherState(temp, WeatherCondition.fromEmoji(condition))
-                    )
-                    WeatherWidget().triggerUpdateAll(context)
-                    Log.d("WeatherReceiver", "Pushed weather update: $temp, $condition")
+                    val targetGeneration = WeatherUpdater.enqueueUpdate(appContext, state)
+                    val completed =
+                        withTimeoutOrNull(BROADCAST_TIMEOUT) {
+                            WeatherUpdater.awaitPush(targetGeneration)
+                        }
+                    if (completed == null) {
+                        Log.w(
+                            TAG,
+                            "Timed out waiting for widget push within broadcast window; " +
+                                "finishing goAsync() to avoid ANR",
+                        )
+                    } else {
+                        Log.d(TAG, "Pushed weather update: $temp, $condition")
+                    }
                 } catch (e: Exception) {
-                    Log.e("WeatherReceiver", "Error updating weather", e)
+                    Log.e(TAG, "Error updating weather", e)
                 } finally {
-                    goAsync.finish()
+                    pendingResult.finish()
                 }
             }
         }
