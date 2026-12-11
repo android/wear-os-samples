@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -43,13 +42,11 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
-import kotlinx.coroutines.launch
 
 class WeatherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val scope = rememberCoroutineScope()
             val weatherState by
                 remember { weatherStateFlow }
                     .collectAsState(initial = WeatherState(72, WeatherCondition.SUNNY))
@@ -58,10 +55,10 @@ class WeatherActivity : ComponentActivity() {
                     WeatherControlPanel(
                         currentState = weatherState,
                         onUpdate = { temp, cond ->
-                            scope.launch {
-                                setWeatherState(WeatherState(temp, cond))
-                                WeatherWidget().triggerUpdateAll(this@WeatherActivity)
-                            }
+                            WeatherUpdater.enqueueUpdate(
+                                this@WeatherActivity,
+                                WeatherState(temp, cond),
+                            )
                         },
                     )
                 }

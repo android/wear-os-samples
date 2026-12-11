@@ -17,12 +17,16 @@ package com.google.example.wear_widget
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -30,16 +34,27 @@ private val KEY_TEMP = intPreferencesKey("temp")
 private val KEY_CONDITION = stringPreferencesKey("condition")
 
 private val Context.weatherDataStore: DataStore<Preferences> by
-    preferencesDataStore(name = "weather_prefs")
+    preferencesDataStore(
+        name = "weather_prefs",
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+    )
 
 val Context.weatherStateFlow: Flow<WeatherState>
     get() =
-        weatherDataStore.data.map { preferences ->
-            WeatherState(
-                temp = preferences[KEY_TEMP] ?: 72,
-                condition = WeatherCondition.fromEmoji(preferences[KEY_CONDITION] ?: "☀️"),
-            )
-        }
+        weatherDataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .map { preferences ->
+                WeatherState(
+                    temp = preferences[KEY_TEMP] ?: 72,
+                    condition = WeatherCondition.fromEmoji(preferences[KEY_CONDITION] ?: "☀️"),
+                )
+            }
 
 suspend fun Context.getWeatherState(): WeatherState = weatherStateFlow.first()
 
