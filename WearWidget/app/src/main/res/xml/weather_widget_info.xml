@@ -13,7 +13,7 @@
 -->
 <wearwidget-provider
     description="@string/force_update_description"
-    group="weather"
+    group="com.google.example.wear_widget.WeatherWidgetService"
     icon="@mipmap/ic_launcher"
     label="Weather Widget"
     preferredType="LARGE">
