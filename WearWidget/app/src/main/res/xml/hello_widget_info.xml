@@ -13,7 +13,7 @@
 -->
 <wearwidget-provider
     description="@string/hello_widget_description"
-    group="hello"
+    group="com.google.example.wear_widget.HelloWidgetService"
     icon="@drawable/ic_launcher"
     label="@string/hello_widget_label"
     preferredType="SMALL">

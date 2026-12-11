@@ -61,6 +61,14 @@
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@drawable/hello_widget_fullscreen" />
+
+            <meta-data
+                android:name="tiles_schema_major_version"
+                android:value="1" />
+
+            <meta-data
+                android:name="tiles_schema_minor_version"
+                android:value="600" />
         </service>
 
 
@@ -98,6 +106,14 @@
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@drawable/weather_widget_fullscreen" />
+
+            <meta-data
+                android:name="tiles_schema_major_version"
+                android:value="1" />
+
+            <meta-data
+                android:name="tiles_schema_minor_version"
+                android:value="600" />
         </service>
 
 
