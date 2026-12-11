@@ -57,9 +57,17 @@ enum class WeatherCondition(val emoji: String) {
     SNOWY("❄️");
 
     companion object {
-        fun fromEmoji(emoji: String): WeatherCondition {
-            return entries.find { it.emoji == emoji } ?: SUNNY
+        private fun normalize(raw: String): String =
+            raw.trim().trim('\'', '"').replace("\uFE0F", "").replace("\uFE0E", "")
+
+        fun fromInputOrNull(input: String): WeatherCondition? {
+            val normalized = normalize(input)
+            return entries.find {
+                normalize(it.emoji) == normalized || it.name.equals(normalized, ignoreCase = true)
+            }
         }
+
+        fun fromEmoji(emoji: String): WeatherCondition = fromInputOrNull(emoji) ?: SUNNY
     }
 }
 

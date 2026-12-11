@@ -37,8 +37,22 @@ class WeatherUpdateReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_UPDATE_WEATHER) {
-            val temp = intent.getIntExtra(EXTRA_TEMP, 72)
-            val condition = intent.getStringExtra(EXTRA_CONDITION) ?: "☀️"
+            val tempExtra =
+                if (intent.hasExtra(EXTRA_TEMP)) intent.getIntExtra(EXTRA_TEMP, 72) else null
+            val rawCondition = intent.getStringExtra(EXTRA_CONDITION)
+            val parsedCondition =
+                if (rawCondition != null) {
+                    WeatherCondition.fromInputOrNull(rawCondition).also { parsed ->
+                        if (parsed == null) {
+                            Log.w(
+                                "WeatherReceiver",
+                                "Unrecognized condition extra '$rawCondition'; keeping existing condition",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                }
 
             val goAsync = goAsync()
             // In production apps, use an application-scoped coroutine scope injected via DI.
@@ -46,11 +60,18 @@ class WeatherUpdateReceiver : BroadcastReceiver() {
             // to avoid per-broadcast allocations without adding DI complexity.
             scope.launch {
                 try {
-                    context.setWeatherState(
-                        WeatherState(temp, WeatherCondition.fromEmoji(condition))
-                    )
+                    val current = context.getWeatherState()
+                    val updated =
+                        WeatherState(
+                            temp = tempExtra ?: current.temp,
+                            condition = parsedCondition ?: current.condition,
+                        )
+                    context.setWeatherState(updated)
                     WeatherWidget().triggerUpdateAll(context)
-                    Log.d("WeatherReceiver", "Pushed weather update: $temp, $condition")
+                    Log.d(
+                        "WeatherReceiver",
+                        "Pushed weather update: ${updated.temp}, ${updated.condition} (${updated.condition.emoji})",
+                    )
                 } catch (e: Exception) {
                     Log.e("WeatherReceiver", "Error updating weather", e)
                 } finally {
