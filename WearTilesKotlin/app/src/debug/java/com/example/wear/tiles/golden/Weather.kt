@@ -174,14 +174,16 @@ class WeatherTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Weather.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        weatherData()
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Weather.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            weatherData()
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

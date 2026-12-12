@@ -157,18 +157,20 @@ class AlarmTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Alarm.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Alarm.AlarmData(
-                            alarmTime = LocalTime.parse("14:58"),
-                            alarmDays = "Mon—Fri",
-                            clickable = clickable()
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Alarm.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Alarm.AlarmData(
+                                alarmTime = LocalTime.parse("14:58"),
+                                alarmDays = "Mon—Fri",
+                                clickable = clickable()
+                            )
                         )
-                    )
-                )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

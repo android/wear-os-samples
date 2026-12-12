@@ -152,14 +152,16 @@ class GoalTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Goal.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        data = Goal.GoalData(steps = 5168, goal = 8000)
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Goal.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            data = Goal.GoalData(steps = 5168, goal = 8000)
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

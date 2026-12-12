@@ -128,14 +128,16 @@ class MindfulnessTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Meditation.listLayout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        2
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Meditation.listLayout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            2
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

@@ -86,6 +86,16 @@ class MessagingTileService : Material3TileService() {
 
         val layoutElement = tileLayout(contacts, imageResources)
 
-        return tile(Timeline.fromLayoutElement(layoutElement))
+        // Supply a non-empty resourcesVersion whenever ProtoLayoutScope registers images so
+        // TileService's V1 RESOURCES_VERSION_PATTERN ("^(-?\\d+);[^;]+;-?\\d+$") matches
+        // "{tileId};{tileResVer};{hash}" instead of falling through to empty resources.
+        return tile(
+            timeline = Timeline.fromLayoutElement(layoutElement),
+            resourcesVersion = if (protoLayoutScope.hasResources()) RESOURCES_VERSION else null
+        )
+    }
+
+    companion object {
+        private const val RESOURCES_VERSION = "1"
     }
 }
