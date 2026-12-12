@@ -24,9 +24,13 @@ import coil3.ImageLoader
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.toBitmap
 import com.example.wear.tiles.tools.toImageResource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Loads an avatar image for a given [Contact].
@@ -53,15 +57,25 @@ suspend fun ImageLoader.loadAvatar(
         is AvatarSource.Network -> {
             val request =
                 ImageRequest
-                    .Builder(context)
+                    .Builder(context.applicationContext)
                     .data(source.url)
                     .size(300)
+                    .allowHardware(false)
                     .allowRgb565(true)
                     .build()
             val response = execute(request)
             return when (response) {
                 is SuccessResult -> {
-                    response.image.toBitmap().toImageResource()
+                    withContext(Dispatchers.Default) {
+                        try {
+                            response.image.toBitmap().toImageResource()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.d("ImageLoader", "Error converting image $source: $e")
+                            null
+                        }
+                    }
                 }
                 is ErrorResult -> {
                     Log.d("ImageLoader", "Error loading image $source: ${response.throwable}")
