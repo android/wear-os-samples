@@ -144,23 +144,25 @@ class MediaTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Media.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        playlist1 =
-                            Media.Playlist(
-                                "Metal mix",
-                                imageId = R.drawable.photo_01
-                            ),
-                        playlist2 =
-                            Media.Playlist(
-                                "Chilled mix",
-                                imageId = R.drawable.photo_11
-                            )
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Media.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            playlist1 =
+                                Media.Playlist(
+                                    "Metal mix",
+                                    imageId = R.drawable.photo_01
+                                ),
+                            playlist2 =
+                                Media.Playlist(
+                                    "Chilled mix",
+                                    imageId = R.drawable.photo_11
+                                )
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

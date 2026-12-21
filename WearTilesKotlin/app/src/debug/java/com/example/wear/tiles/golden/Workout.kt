@@ -300,14 +300,16 @@ class WorkoutTileService1 : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Workout.layout1(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Workout.WorkoutData("Exercise", "30 min goal")
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Workout.layout1(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Workout.WorkoutData("Exercise", "30 min goal")
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
@@ -316,14 +318,16 @@ class WorkoutTileService2 : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Workout.layout2(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Workout.WorkoutData("Exercise", "30 min goal")
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Workout.layout2(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Workout.WorkoutData("Exercise", "30 min goal")
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

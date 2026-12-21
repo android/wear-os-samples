@@ -259,14 +259,16 @@ class SocialTileService5 : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Social.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Social.SocialData(mockContacts().take(5))
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Social.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Social.SocialData(mockContacts().take(5))
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
@@ -275,14 +277,16 @@ class SocialTileService6 : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Social.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Social.SocialData(mockContacts().take(6))
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Social.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Social.SocialData(mockContacts().take(6))
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
@@ -291,14 +295,16 @@ class SocialTileService2 : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    Social.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        Social.SocialData(mockContacts().take(2))
-                    )
-                )
+                timeline =
+                    Timeline.fromLayoutElement(
+                        Social.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            Social.SocialData(mockContacts().take(2))
+                        )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }

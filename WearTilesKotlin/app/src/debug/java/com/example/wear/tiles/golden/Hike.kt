@@ -24,6 +24,7 @@ import androidx.wear.protolayout.DimensionBuilders.weight
 import androidx.wear.protolayout.LayoutElementBuilders.TEXT_ALIGN_CENTER
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
 import androidx.wear.protolayout.ProtoLayoutScope
+import androidx.wear.protolayout.TimelineBuilders.Timeline
 import androidx.wear.protolayout.layout.androidImageResource
 import androidx.wear.protolayout.layout.imageResource
 import androidx.wear.protolayout.material3.ButtonDefaults.filledButtonColors
@@ -46,6 +47,7 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.RequestBuilders.TileRequest
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.TileService
+import androidx.wear.tiles.tile
 import androidx.wear.tiles.tooling.preview.TilePreviewData
 import androidx.wear.tiles.tooling.preview.TilePreviewHelper
 import com.example.wear.tiles.R
@@ -150,10 +152,11 @@ class HikeTileService : TileService() {
                 requestParams.deviceConfiguration,
                 Hike.HikeData(distance = "10", unit = "Miles", clickable = clickable())
             )
-        val tile =
-            TilePreviewHelper
-                .singleTimelineEntryTileBuilder(layout)
-                .build()
-        return Futures.immediateFuture(tile)
+        return Futures.immediateFuture(
+            tile(
+                timeline = Timeline.fromLayoutElement(layout),
+                resourcesVersion = "1"
+            )
+        )
     }
 }

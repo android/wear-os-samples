@@ -133,19 +133,21 @@ class NewsTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         Futures.immediateFuture(
             tile(
-                Timeline.fromLayoutElement(
-                    News.layout(
-                        this,
-                        requestParams.scope,
-                        requestParams.deviceConfiguration,
-                        News.ArticleData(
-                            headline = "Millions still without power as new storm moves across US",
-                            date = "Today, 31 July",
-                            clickable = clickable(),
-                            imageResourceId = R.drawable.photo_15
+                timeline =
+                    Timeline.fromLayoutElement(
+                        News.layout(
+                            this,
+                            requestParams.scope,
+                            requestParams.deviceConfiguration,
+                            News.ArticleData(
+                                headline = "Millions still without power as new storm moves across US",
+                                date = "Today, 31 July",
+                                clickable = clickable(),
+                                imageResourceId = R.drawable.photo_15
+                            )
                         )
-                    )
-                )
+                    ),
+                resourcesVersion = "1"
             )
         )
 }
