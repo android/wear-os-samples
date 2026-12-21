@@ -19,33 +19,42 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 // This BroadcastReceiver is used to simulate external updates for the sample.
 class WeatherUpdateReceiver : BroadcastReceiver() {
 
     companion object {
+        private const val TAG = "WeatherReceiver"
         const val ACTION_UPDATE_WEATHER = "com.google.example.wear_widget.UPDATE_WEATHER"
         const val EXTRA_TEMP = "temp"
         const val EXTRA_CONDITION = "condition"
-
-        private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_UPDATE_WEATHER) {
             val tempExtra =
-                if (intent.hasExtra(EXTRA_TEMP)) intent.getIntExtra(EXTRA_TEMP, 72) else null
+                if (intent.hasExtra(EXTRA_TEMP)) {
+                    val sentinel0 = intent.getIntExtra(EXTRA_TEMP, 0)
+                    val sentinel1 = intent.getIntExtra(EXTRA_TEMP, 1)
+                    if (sentinel0 == sentinel1) {
+                        sentinel0
+                    } else {
+                        Log.w(
+                            TAG,
+                            "Ignoring non-integer '$EXTRA_TEMP' extra; keeping existing temperature",
+                        )
+                        null
+                    }
+                } else {
+                    null
+                }
             val rawCondition = intent.getStringExtra(EXTRA_CONDITION)
             val parsedCondition =
                 if (rawCondition != null) {
                     WeatherCondition.fromInputOrNull(rawCondition).also { parsed ->
                         if (parsed == null) {
                             Log.w(
-                                "WeatherReceiver",
+                                TAG,
                                 "Unrecognized condition extra '$rawCondition'; keeping existing condition",
                             )
                         }
@@ -55,29 +64,15 @@ class WeatherUpdateReceiver : BroadcastReceiver() {
                 }
 
             val goAsync = goAsync()
-            // In production apps, use an application-scoped coroutine scope injected via DI.
-            // Using a shared scope in the companion object here as a compromise for this sample
-            // to avoid per-broadcast allocations without adding DI complexity.
-            scope.launch {
-                try {
-                    val current = context.getWeatherState()
-                    val updated =
-                        WeatherState(
-                            temp = tempExtra ?: current.temp,
-                            condition = parsedCondition ?: current.condition,
-                        )
-                    context.setWeatherState(updated)
-                    WeatherWidget().triggerUpdateAll(context)
-                    Log.d(
-                        "WeatherReceiver",
-                        "Pushed weather update: ${updated.temp}, ${updated.condition} (${updated.condition.emoji})",
-                    )
-                } catch (e: Exception) {
-                    Log.e("WeatherReceiver", "Error updating weather", e)
-                } finally {
-                    goAsync.finish()
-                }
-            }
+            // In production apps, schedule a WorkManager CoroutineWorker for background widget
+            // updates instead of holding goAsync() across IPC.
+            enqueueWeatherUpdate(
+                    context = context,
+                    temp = tempExtra,
+                    condition = parsedCondition,
+                    logTag = TAG,
+                )
+                .invokeOnCompletion { goAsync.finish() }
         }
     }
 }
