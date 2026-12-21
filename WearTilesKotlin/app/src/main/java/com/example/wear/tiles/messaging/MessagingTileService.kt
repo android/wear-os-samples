@@ -26,10 +26,15 @@ import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.tile
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.example.wear.tiles.R
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
 
 /**
  * Creates a Messaging tile, showing up to 6 contacts, an icon button and an edge button.
@@ -55,7 +60,20 @@ class MessagingTileService : Material3TileService() {
         SingletonImageLoader.setSafe { context ->
             ImageLoader
                 .Builder(context)
-                .memoryCache(null)
+                .components {
+                    add(
+                        OkHttpNetworkFetcherFactory(
+                            callFactory = {
+                                OkHttpClient
+                                    .Builder()
+                                    .connectTimeout(3, TimeUnit.SECONDS)
+                                    .readTimeout(3, TimeUnit.SECONDS)
+                                    .callTimeout(4, TimeUnit.SECONDS)
+                                    .build()
+                            }
+                        )
+                    )
+                }.memoryCache(null)
                 .diskCache(null)
                 .build()
         }
@@ -65,6 +83,8 @@ class MessagingTileService : Material3TileService() {
 
     /** This method returns a Tile object, which describes the layout and resources of the Tile. */
     override suspend fun MaterialScope.tileResponse(requestParams: TileRequest): Tile {
+        val appContext = this@MessagingTileService.applicationContext
+
         // Asynchronously load images associated with resourceIds, and create a Map<String,
         // ResourceBuilders.ImageResource> suitable for adding to the Resources object
         val imageResources: Map<String, ResourceBuilders.ImageResource?> =
@@ -73,7 +93,10 @@ class MessagingTileService : Material3TileService() {
                     .map { contact ->
                         async {
                             val id = contact.imageResourceId()
-                            val image = imageLoader.loadAvatar(this@MessagingTileService, contact)
+                            val image =
+                                withTimeoutOrNull(AVATAR_LOAD_TIMEOUT) {
+                                    imageLoader.loadAvatar(appContext, contact)
+                                }
                             if (image == null && contact.avatarSource !is AvatarSource.None) {
                                 id to imageResource(androidImage = androidImageResource(R.mipmap.offline))
                             } else {
@@ -87,5 +110,9 @@ class MessagingTileService : Material3TileService() {
         val layoutElement = tileLayout(contacts, imageResources)
 
         return tile(Timeline.fromLayoutElement(layoutElement))
+    }
+
+    companion object {
+        private val AVATAR_LOAD_TIMEOUT = 5.seconds
     }
 }
