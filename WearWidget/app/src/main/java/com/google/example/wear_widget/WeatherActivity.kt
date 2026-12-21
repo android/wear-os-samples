@@ -100,6 +100,9 @@ internal fun WeatherControlPanel(
                         Modifier.fillMaxWidth()
                             .padding(bottom = 8.dp)
                             .transformedHeight(this, transformationSpec)
+                            // Keep container and content transformations in separate layers to
+                            // mirror Modifier.surface (ListHeader/RadioButton) so their alphas
+                            // multiply at screen edges rather than overwriting alpha in one layer.
                             .graphicsLayer {
                                 with(transformationSpec) {
                                     applyContainerTransformation(scrollProgress)
