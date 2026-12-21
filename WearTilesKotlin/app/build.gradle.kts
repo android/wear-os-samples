@@ -48,8 +48,12 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-
-
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+        }
+    }
 }
 
 
@@ -79,6 +83,9 @@ dependencies {
     // androidx.wear.tiles:tiles-tooling-preview dependency available to release builds, not
     // just debug builds.
     implementation(libs.androidx.wear.tiles.tooling.preview)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
