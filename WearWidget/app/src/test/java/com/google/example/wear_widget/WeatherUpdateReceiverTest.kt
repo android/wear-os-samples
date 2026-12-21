@@ -19,13 +19,27 @@ import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -124,6 +138,299 @@ class WeatherUpdateReceiverTest {
                 it.msg.contains("Unrecognized condition extra")
             }
         )
+    }
+
+    @Test
+    fun onReceive_ignoresNonIntegerTempExtraAndAcceptsZeroAndOne() {
+        val context = appContext()
+        runBlocking { context.setWeatherState(WeatherState(28, WeatherCondition.SNOWY)) }
+        ShadowLog.clear()
+
+        // Non-integer temp extra must warn and preserve existing temperature (not reset to 72).
+        assertTrue(
+            deliverBroadcastAndWait(
+                context,
+                Intent(WeatherUpdateReceiver.ACTION_UPDATE_WEATHER)
+                    .putExtra(WeatherUpdateReceiver.EXTRA_TEMP, "50"),
+            )
+        )
+        assertEquals(
+            WeatherState(28, WeatherCondition.SNOWY),
+            runBlocking { context.getWeatherState() },
+        )
+        assertTrue(
+            ShadowLog.getLogsForTag("WeatherReceiver").any {
+                it.msg.contains("Ignoring non-integer 'temp' extra")
+            }
+        )
+
+        // Sentinel boundary integers 0 and 1 must still be accepted cleanly.
+        assertTrue(
+            deliverBroadcastAndWait(
+                context,
+                Intent(WeatherUpdateReceiver.ACTION_UPDATE_WEATHER)
+                    .putExtra(WeatherUpdateReceiver.EXTRA_TEMP, 0),
+            )
+        )
+        assertEquals(
+            WeatherState(0, WeatherCondition.SNOWY),
+            runBlocking { context.getWeatherState() },
+        )
+
+        assertTrue(
+            deliverBroadcastAndWait(
+                context,
+                Intent(WeatherUpdateReceiver.ACTION_UPDATE_WEATHER)
+                    .putExtra(WeatherUpdateReceiver.EXTRA_TEMP, 1),
+            )
+        )
+        assertEquals(
+            WeatherState(1, WeatherCondition.SNOWY),
+            runBlocking { context.getWeatherState() },
+        )
+    }
+
+    @Test
+    fun updateWeatherState_concurrentPartialUpdatesPreserveBothFields() {
+        val context = appContext()
+        repeat(25) { idx ->
+            runBlocking {
+                context.setWeatherState(WeatherState(72, WeatherCondition.SUNNY))
+                val tempJob = async(Dispatchers.IO) { context.updateWeatherState(temp = 30 + idx) }
+                val condJob =
+                    async(Dispatchers.IO) {
+                        context.updateWeatherState(condition = WeatherCondition.SNOWY)
+                    }
+                tempJob.await()
+                condJob.await()
+                assertEquals(
+                    WeatherState(30 + idx, WeatherCondition.SNOWY),
+                    context.getWeatherState(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun enqueueWeatherUpdate_catchesPushErrorsAndTimeoutsWithoutBreakingScope() {
+        val context = appContext()
+        val originalTrigger = triggerWeatherWidgetUpdate
+        ShadowLog.clear()
+        try {
+            // 1. RuntimeException from host push IPC is logged and does not crash or kill scope.
+            triggerWeatherWidgetUpdate = { throw RuntimeException("Simulated host push error") }
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 55, condition = WeatherCondition.CLOUDY).join()
+            }
+            assertEquals(
+                WeatherState(55, WeatherCondition.CLOUDY),
+                runBlocking { context.getWeatherState() },
+            )
+            assertTrue(
+                ShadowLog.getLogsForTag("WeatherUpdate").any {
+                    it.msg.contains("Error updating weather")
+                }
+            )
+
+            // 2. TimeoutCancellationException is caught before CancellationException.
+            triggerWeatherWidgetUpdate = { withTimeout(1L) { delay(1_000L) } }
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 48, condition = WeatherCondition.RAINY).join()
+            }
+            assertEquals(
+                WeatherState(48, WeatherCondition.RAINY),
+                runBlocking { context.getWeatherState() },
+            )
+            assertTrue(
+                ShadowLog.getLogsForTag("WeatherUpdate").any {
+                    it.msg.contains("Timed out pushing weather widget update")
+                }
+            )
+
+            // 3. Shared scope stays healthy for subsequent updates.
+            var pushCount = 0
+            triggerWeatherWidgetUpdate = { pushCount++ }
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 28, condition = WeatherCondition.SNOWY).join()
+            }
+            assertEquals(1, pushCount)
+            assertEquals(
+                WeatherState(28, WeatherCondition.SNOWY),
+                runBlocking { context.getWeatherState() },
+            )
+        } finally {
+            triggerWeatherWidgetUpdate = originalTrigger
+        }
+    }
+
+    @Test
+    fun toWeatherStateFlow_recoversOnIoExceptionAndRethrowsNonIoErrors() {
+        ShadowLog.clear()
+
+        val recovered = runBlocking {
+            flow<Preferences> { throw IOException("Simulated read error") }
+                .toWeatherStateFlow()
+                .first()
+        }
+        assertEquals(WeatherState(72, WeatherCondition.SUNNY), recovered)
+        assertTrue(
+            ShadowLog.getLogsForTag("WeatherUpdate").any {
+                it.msg.contains("Error reading weather preferences")
+            }
+        )
+
+        try {
+            runBlocking {
+                flow<Preferences> { throw IllegalStateException("Unexpected error") }
+                    .toWeatherStateFlow()
+                    .first()
+            }
+            fail("Expected non-IOException to be rethrown")
+        } catch (expected: IllegalStateException) {
+            assertEquals("Unexpected error", expected.message)
+        }
+    }
+
+    @Test
+    fun enqueueWeatherUpdate_serializesRapidSequentialUpdatesInFifoOrder() {
+        val context = appContext()
+        val originalTrigger = triggerWeatherWidgetUpdate
+        val firstPushStarted = CountDownLatch(1)
+        val allowFirstPushFinish = CompletableDeferred<Unit>()
+        val inFlight = AtomicInteger(0)
+        val maxConcurrent = AtomicInteger(0)
+        val pushedStates = CopyOnWriteArrayList<WeatherState>()
+
+        triggerWeatherWidgetUpdate = { appCtx ->
+            val current = inFlight.incrementAndGet()
+            maxConcurrent.accumulateAndGet(current, Math::max)
+            try {
+                val state = appCtx.getWeatherState()
+                if (pushedStates.isEmpty()) {
+                    firstPushStarted.countDown()
+                    allowFirstPushFinish.await()
+                }
+                pushedStates.add(state)
+            } finally {
+                inFlight.decrementAndGet()
+            }
+        }
+
+        try {
+            val job1 = enqueueWeatherUpdate(context, temp = 55, condition = WeatherCondition.CLOUDY)
+            assertTrue(firstPushStarted.await(5, TimeUnit.SECONDS))
+
+            // Fire two more taps rapidly while the first push is still in flight.
+            val job2 = enqueueWeatherUpdate(context, temp = 48, condition = WeatherCondition.RAINY)
+            val job3 = enqueueWeatherUpdate(context, temp = 28, condition = WeatherCondition.SNOWY)
+
+            allowFirstPushFinish.complete(Unit)
+            runBlocking {
+                job1.join()
+                job2.join()
+                job3.join()
+            }
+
+            assertEquals(1, maxConcurrent.get())
+            assertEquals(
+                listOf(
+                    WeatherState(55, WeatherCondition.CLOUDY),
+                    WeatherState(48, WeatherCondition.RAINY),
+                    WeatherState(28, WeatherCondition.SNOWY),
+                ),
+                pushedStates,
+            )
+            assertEquals(
+                WeatherState(28, WeatherCondition.SNOWY),
+                runBlocking { context.getWeatherState() },
+            )
+        } finally {
+            allowFirstPushFinish.complete(Unit)
+            triggerWeatherWidgetUpdate = originalTrigger
+        }
+    }
+
+    @Test
+    fun enqueueWeatherUpdate_catchesStorageWriteIoExceptionWithoutPushingWidget() {
+        val context = appContext()
+        val originalPersist = persistWeatherState
+        val originalTrigger = triggerWeatherWidgetUpdate
+        var pushCount = 0
+        ShadowLog.clear()
+        try {
+            persistWeatherState = { _, _, _ -> throw IOException("Simulated disk full") }
+            triggerWeatherWidgetUpdate = { pushCount++ }
+
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 55, condition = WeatherCondition.CLOUDY).join()
+            }
+            assertEquals(0, pushCount)
+            assertTrue(
+                ShadowLog.getLogsForTag("WeatherUpdate").any {
+                    it.msg.contains("Error updating weather")
+                }
+            )
+
+            // Scope and mutex remain healthy after a write failure.
+            persistWeatherState = originalPersist
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 28, condition = WeatherCondition.SNOWY).join()
+            }
+            assertEquals(1, pushCount)
+            assertEquals(
+                WeatherState(28, WeatherCondition.SNOWY),
+                runBlocking { context.getWeatherState() },
+            )
+        } finally {
+            persistWeatherState = originalPersist
+            triggerWeatherWidgetUpdate = originalTrigger
+        }
+    }
+
+    @Test
+    fun persistAndTriggerWeatherUpdate_rethrowsNonTimeoutCancellationAndReleasesMutex() {
+        val context = appContext()
+        val originalTrigger = triggerWeatherWidgetUpdate
+        val enteredTrigger = CountDownLatch(1)
+        var caughtCancellation = false
+        try {
+            triggerWeatherWidgetUpdate = {
+                enteredTrigger.countDown()
+                delay(10_000L)
+            }
+
+            runBlocking {
+                val job =
+                    launch(Dispatchers.IO) {
+                        try {
+                            context.persistAndTriggerWeatherUpdate(
+                                temp = 55,
+                                condition = WeatherCondition.CLOUDY,
+                            )
+                        } catch (e: CancellationException) {
+                            caughtCancellation = true
+                            throw e
+                        }
+                    }
+                assertTrue(enteredTrigger.await(5, TimeUnit.SECONDS))
+                job.cancel()
+                job.join()
+                assertTrue(
+                    "Expected non-timeout CancellationException to propagate",
+                    caughtCancellation,
+                )
+            }
+
+            // Mutex must be unlocked after cancellation so subsequent updates succeed.
+            var pushCount = 0
+            triggerWeatherWidgetUpdate = { pushCount++ }
+            runBlocking {
+                enqueueWeatherUpdate(context, temp = 28, condition = WeatherCondition.SNOWY).join()
+            }
+            assertEquals(1, pushCount)
+        } finally {
+            triggerWeatherWidgetUpdate = originalTrigger
+        }
     }
 
     private fun deliverBroadcastAndWait(context: Context, intent: Intent): Boolean {
