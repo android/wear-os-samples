@@ -11,6 +11,8 @@ org-jetbrains-kotlin = "2.3.20"
 wear-tooling-preview = "1.0.0"
 desugar-jdk = "2.1.5"
 core-ktx = "1.18.0"
+junit = "4.13.2"
+robolectric = "4.17"
 
 [libraries]
 # AndroidX Wear & Compose
@@ -19,6 +21,7 @@ androidx-tiles-tooling = { module = "androidx.wear.tiles:tiles-tooling", version
 androidx-wear-protolayout-material = { module = "androidx.wear.protolayout:protolayout-material", version.ref = "androidx-wear-protolayout" }
 androidx-wear-protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "androidx-wear-protolayout" }
 androidx-wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "androidx-wear-tiles" }
+androidx-wear-tiles-proto = { module = "androidx.wear.tiles:tiles-proto", version.ref = "androidx-wear-tiles" }
 androidx-wear-tiles-renderer = { module = "androidx.wear.tiles:tiles-renderer", version.ref = "androidx-wear-tiles" }
 androidx-wear-tiles-tooling = { module = "androidx.wear.tiles:tiles-tooling", version.ref = "androidx-wear-tiles" }
 androidx-wear-tiles-tooling-preview = { module = "androidx.wear.tiles:tiles-tooling-preview", version.ref = "androidx-wear-tiles" }
@@ -27,6 +30,10 @@ androidx-wear-tooling-preview = { module = "androidx.wear:wear-tooling-preview",
 # Coil (Image Loading)
 coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
 coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+
+# Testing
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 # Other
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar-jdk" }
