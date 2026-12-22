@@ -23,7 +23,12 @@ plugins {
 }
 
 android {
-    compileSdk = 36
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
 
     namespace = "com.example.android.wearable.composestarter"
 
